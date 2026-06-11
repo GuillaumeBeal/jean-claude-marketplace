@@ -10,6 +10,7 @@ Skill pour cabinets d'avocats et juristes professionnels. Accès au droit franç
 **Fichiers de référence à consulter selon le besoin :**
 - `references/tools-catalog.md` — Catalogue complet des 30 outils MCP avec signatures exactes
 - `references/search-parameters.md` — Paramètres de `search_texts`, fonds, filtres, tris, pièges à éviter
+- `references/hierarchie-jurisprudence.md` — **Protocole jurisprudence** : hiérarchie des juridictions, escalade vers la Cour de cassation, vérification du devenir d'une décision, note de recherche
 - `references/veille-juridique.md` — Workflow de veille, mots-clés par domaine, stratégies par durée
 - `references/advanced-patterns.md` — Patterns avancés : concordance, historique, vérification, graph-first
 - `references/citation-format.md` — Formats de citation professionnels (français et international)
@@ -26,6 +27,7 @@ Skill pour cabinets d'avocats et juristes professionnels. Accès au droit franç
 7. **Facettes de date strictes** : chaque fond a sa propre facette. Voir table ci-dessous.
 8. **Préférer `get_filtered_table_of_contents`** à `get_table_of_contents` pour éviter les réponses de 3+ MB.
 9. **Ne jamais conclure à une suppression sans vérifier la section entière** : quand un article semble avoir perdu un contenu substantiel (suppression d'un régime, d'une liste, d'une catégorie...), le contenu a très souvent été *déplacé* dans un article voisin créé par la même loi modificatrice. Vérifier systématiquement la section parente avant de conclure à une abrogation réelle.
+10. **Hiérarchie des juridictions — jamais conclure sur une décision du fond** : une décision de cour d'appel ou de première instance est une solution d'espèce, qui peut avoir été cassée ou infirmée. Toujours chercher d'abord la position de la Cour de cassation / du Conseil d'État, vérifier le devenir de toute décision du fond avant de la citer, et dire explicitement quand la juridiction suprême ne s'est pas prononcée. Protocole complet : `references/hierarchie-jurisprudence.md`.
 
 ## Facettes de date par fond — OBLIGATOIRE
 
@@ -112,22 +114,36 @@ Puis `get_law_decree(textId: "<LEGITEXT...>", date: "<date du jour>")` pour le c
 | IDCC 1234 | `get_convention_container(idcc: "1234")` |
 | N° de pourvoi | `search_texts` fond=JURI, typeChamp=NUM_AFFAIRE |
 
-### Cas 4 : Jurisprudence — `search_texts`
+### Cas 4 : Jurisprudence — protocole hiérarchique (OBLIGATOIRE)
 
+**La hiérarchie des juridictions commande la valeur d'un précédent.** Ne jamais citer une décision de cour d'appel ou de première instance comme « la jurisprudence » : chercher d'abord la Cour de cassation / le Conseil d'État, et vérifier le devenir de toute décision du fond. Protocole détaillé : `references/hierarchie-jurisprudence.md`.
+
+**Outil privilégié** (serveur ≥ 38 outils) :
+```
+search_jurisprudence(motsCles: "<notions juridiques>", ordre: "judiciaire" | "administratif")
+```
+→ décisions classées par niveau, escalade automatique vers la juridiction suprême, répartition par juridiction. Puis, pour toute décision du fond à citer :
+```
+get_jurisprudence_chain(textId: "JURITEXT...")
+```
+→ pourvoi trouvé (cassé ? rejeté ?) ou non, avec limites à rappeler.
+
+**Fallback** (serveur sans ces outils) — deux passes `search_texts` :
 ```json
 search_texts(fond: "JURI", recherche: {
   champs: [{typeChamp: "ALL", criteres: [{
     typeRecherche: "TOUS_LES_MOTS_DANS_UN_CHAMP", valeur: "mots-clés", operateur: "ET"
   }], operateur: "ET"}],
-  filtres: [{facette: "DATE_DECISION", dates: {start: "2024-01-01", end: "2026-04-06"}}],
-  operateur: "ET", pageNumber: 1, pageSize: 10, sort: "DATE_DESC", typePagination: "DEFAUT"
+  filtres: [{facette: "JURIDICTION_JUDICIAIRE", valeurs: ["Cour de cassation"]}],
+  operateur: "ET", pageNumber: 1, pageSize: 10, sort: "PERTINENCE", typePagination: "DEFAUT"
 })
 ```
+puis une seconde passe sans le filtre juridiction pour le paysage du fond (lire `facets` pour la répartition). Devenir d'une décision : facette `DATE_DECISION_ATTAQUEE` (cf. reference).
 
-Puis `get_jurisprudence(textId: "JURITEXT...")` pour le texte complet.
+Puis `get_jurisprudence(textId: "JURITEXT...")` pour le texte complet — **toujours lire avant de citer**.
 Optionnel : `get_jurisprudence_classification(textId: "JURITEXT...")` pour le plan de classement.
 
-Utiliser `CETAT` pour le Conseil d'État, `CONSTIT` pour le Conseil constitutionnel.
+Utiliser `CETAT` pour le Conseil d'État (facette `JURIDICTION_NATURE`), `CONSTIT` pour le Conseil constitutionnel.
 
 ### Cas 5 : Convention collective
 

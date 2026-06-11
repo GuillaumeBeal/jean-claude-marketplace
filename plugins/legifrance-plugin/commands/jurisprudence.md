@@ -7,24 +7,37 @@ description: "Rechercher de la jurisprudence française : Cour de cassation, Con
 
 Recherche de décisions de justice françaises via le MCP Légifrance.
 
+**Règle d'or — hiérarchie des juridictions** : ne jamais conclure sur la seule base d'une décision de cour d'appel ou de première instance. Toujours (1) chercher la position de la Cour de cassation / du Conseil d'État, (2) vérifier le devenir de toute décision du fond avant de la citer, (3) dire explicitement quand la juridiction suprême ne s'est pas prononcée.
+
 ## Workflow
 
-### Par thème / mots-clés
-1. Déterminer le fonds : `JURI` (judiciaire), `CETAT` (administratif), `CONSTIT` (constitutionnel)
-2. Lancer la recherche :
+### Par thème / mots-clés (protocole hiérarchique)
+1. Qualifier la question en notions juridiques ; déterminer l'ordre : judiciaire (`JURI`), administratif (`CETAT`), constitutionnel (`CONSTIT`)
+2. **Recherche hiérarchisée** — si l'outil est disponible :
 ```
+search_jurisprudence(motsCles: "<notions juridiques>", ordre: "judiciaire")
+```
+→ classement par niveau (cassation / appel / premier degré), escalade automatique vers la juridiction suprême, répartition par juridiction. Sinon, fallback `search_texts` en deux passes :
+```
+# Passe 1 — la Cour de cassation s'est-elle prononcée ?
 search_texts(fond: "JURI", recherche: {
   champs: [{typeChamp: "ALL", criteres: [{
     typeRecherche: "TOUS_LES_MOTS_DANS_UN_CHAMP",
     valeur: "<mots-clés>", operateur: "ET"
   }], operateur: "ET"}],
-  filtres: [{facette: "DATE_DECISION", dates: {start: "<début>", end: "<fin>"}}],
+  filtres: [{facette: "JURIDICTION_JUDICIAIRE", valeurs: ["Cour de cassation"]}],
   operateur: "ET", pageNumber: 1, pageSize: 10,
-  sort: "DATE_DESC", typePagination: "DEFAUT"
+  sort: "PERTINENCE", typePagination: "DEFAUT"
 })
+# Passe 2 — paysage du fond : même recherche sans le filtre, lire `facets`
 ```
-3. `get_jurisprudence(textId: "JURITEXT...")` pour le texte complet
-4. Optionnel : `get_jurisprudence_classification(textId: "JURITEXT...")` pour le plan de classement
+3. `get_jurisprudence(textId: "JURITEXT...")` pour le texte complet — **lire avant de citer**
+4. **Devenir de toute décision du fond à citer** :
+```
+get_jurisprudence_chain(textId: "JURITEXT...")
+```
+→ pourvoi trouvé (cassation ? rejet ?) ou aucun pourvoi retrouvé (≠ certitude : délais, non-admission). Fallback manuel : `search_texts` fond=JURI, facette `DATE_DECISION_ATTAQUEE` = date de la décision + mots-clés « cour d'appel <ville> », puis lire le champ `solution` de l'arrêt trouvé.
+5. Optionnel : `get_jurisprudence_classification(textId: "JURITEXT...")` pour le plan de classement
 
 ### Par numéro de pourvoi
 ```
@@ -71,9 +84,11 @@ Si le graphe retourne des décisions → accès direct via `get_jurisprudence`.
 
 ## Réponse attendue
 
+- **Degré de certitude annoncé** : « position constante de la Cour de cassation » / « tendance des juges du fond, non confirmée par la Cour de cassation » / « question non tranchée »
 - Citation complète : `Cass. [formation], [date], n° [pourvoi], [publication]`
 - Solution (cassation, rejet, annulation...)
 - Résumé et motifs principaux
 - ECLI
-- Articles visés
-- Identifiant Légifrance (JURITEXT...)
+- Articles visés (et leur état de vigueur)
+- Identifiant Légifrance (JURITEXT...) + URL
+- Pour toute décision du fond citée : son devenir vérifié (pourvoi ? cassée ? confirmée ?)
