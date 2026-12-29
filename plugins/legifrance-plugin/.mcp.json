@@ -2,7 +2,7 @@
   "mcpServers": {
     "legifrance": {
       "type": "streamable-http",
-      "url": "https://legifrance.topinambour.space/mcp"
+      "url": "https://legifrance.fronton.legal/mcp/connect"
     }
   }
 }
